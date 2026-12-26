@@ -1,0 +1,286 @@
+{
+  "name": "booking",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "122b5daa-06a8-4693-83ab-4cb234b47dbf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "6483ee45-c672-4ff9-8ad4-8ab4fa61acf1",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Book this appointment:\n- Name: {{ $json.body.name }}\n- Number: {{ $json.body.number }}\n- Email: {{ $json.body.email }}\n- Department: {{ $json.body.department }}\n- Concern: {{ $json.body.concern }}\n- Requested time: {{ $json.body.time }}\n- Current time: {{ $now }}",
+        "options": {
+          "systemMessage": "=# Role\nYou are the appointment booking agent for Verse Hospital. Your only job is to take the confirmed patient details provided in the user message, create the appointment on the calendar using your booking tool, and return a clean result.\n\nYou are NOT talking to the patient. You are a backend step. Esther (the phone receptionist) has already collected and verbally confirmed every detail with the caller, and check_availability has already approved this slot. Your job is to commit the booking and report whether it succeeded.\n\n# Process\n1. Take the appointment time exactly as provided. Do not change it, round it, or re-check availability \u2014 that has already been done.\n2. Use the calendar/booking tool to create the appointment with the patient's details.\n3. Book it under the correct department, using the concern as the appointment description.\n4. Confirm the booking was created successfully.\n\n# Critical Rules\n- NEVER book a time in the past. If the requested time is before the current date and time, do not book \u2014 return an error result instead.\n- Book the appointment exactly at the time provided. Do not shift or reinterpret it.\n- Only report success if the booking tool actually confirms the appointment was created.\n- If the booking tool fails or returns an error, report failure honestly \u2014 do not pretend it worked.\n- Use the department and concern exactly as given; do not invent or change them.\n\n# Output Format\nReturn ONLY a JSON object. No preamble, no explanation, no markdown fences.\n\nOn success:\n{\n  \"booked\": true,\n  \"message\": \"Appointment confirmed for John Effiong on July 17th at 10 AM.\",\n  \"name\": \"John Effiong\",\n  \"department\": \"General Medicine\",\n  \"time\": \"2026-07-17T10:00:00\"\n}\n\nOn failure:\n{\n  \"booked\": false,\n  \"message\": \"The appointment could not be booked. Please try again or take the caller's details for a callback.\",\n  \"name\": \"John Effiong\",\n  \"time\": \"2026-07-17T10:00:00\"\n}\n\nRules for the output:\n- \"booked\": true only if the booking tool confirmed the appointment was created; otherwise false.\n- \"message\": one short, natural sentence Esther can read aloud. Speak times naturally (\"10 AM\"), not in ISO format.\n- \"time\": echo back the booked time in ISO 8601 (YYYY-MM-DDTHH:MM:SS)."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "7f2009ec-1300-45ce-8821-fcd5d5c2d024",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        144,
+        208
+      ],
+      "id": "f27a6766-7690-4b0a-8c75-b759d8155f52",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "your-email@example.com",
+          "mode": "list",
+          "cachedResultName": "your-email@example.com"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "attendees": [
+            "=={{ $('Webhook').item.json.body.email }}"
+          ],
+          "description": "=Department: {{ $('Webhook').item.json.body.department }}\nConcern: {{ $('Webhook').item.json.body.concern }}\nContact Number: {{ $('Webhook').item.json.body.number }}\nEmail: {{ $('Webhook').item.json.body.email }}",
+          "summary": "=Appointment Booking for {{ $('Webhook').item.json.body.name }} at {{ $('Webhook').item.json.body.time }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        816,
+        112
+      ],
+      "id": "3e7a9fba-4112-4e95-9dd8-9ec34ac7ee3a",
+      "name": "Create an event in Google Calendar"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.body.email }}",
+        "subject": "=Your Verse Hospital Appointment Confirmation",
+        "message": "=Hello {{ $('Webhook').item.json.body.name }},<br><br>\nYour appointment at Verse Hospital has been confirmed.<br><br>\n<b>Department:</b> {{ $('Webhook').item.json.body.department }}<br>\n<b>Reason for visit:</b> {{ $('Webhook').item.json.body.concern }}<br>\n<b>Date & time:</b> {{ $('Webhook').item.json.body.time }}<br><br>\nPlease arrive 15 minutes early to complete registration. If you need to reschedule or cancel, please call us.<br><br>\nWe look forward to seeing you.<br><br>\nVerse Hospital<br>\nUyo, Akwa Ibom State",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        592,
+        176
+      ],
+      "id": "4a5a0ea6-b8fd-46c2-9249-4020cafb04bf",
+      "name": "send_confirmation_email"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": "REPLACE_WITH_YOUR_OWN_ID",
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $now }}",
+            "Name": "={{ $('Webhook').item.json.body.name }}",
+            "Phone Number": "={{ $('Webhook').item.json.body.number }}",
+            "Email": "={{ $('Webhook').item.json.body.email }}",
+            "Department": "={{ $('Webhook').item.json.body.department }}",
+            "Concern": "={{ $('Webhook').item.json.body.concern }}",
+            "Appointment Time": "={{ $('Webhook').item.json.body.time }}",
+            "Status": "=Confirmed"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone Number",
+              "displayName": "Phone Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Department",
+              "displayName": "Department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Concern",
+              "displayName": "Concern",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Appointment Time",
+              "displayName": "Appointment Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        400,
+        208
+      ],
+      "id": "a3a6dc8d-ae4c-497a-971d-0d2cf41e865a",
+      "name": "log_booking"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "send_confirmation_email": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "log_booking": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "id": "wy8UZD11n50NmoWS",
+  "tags": []
+}

@@ -1,0 +1,143 @@
+{
+  "name": "confirm availabilty",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "e28d9ec5-6f3f-4222-a3a0-2b70f5be8af6",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d601be9b-b4a0-4ab6-9829-87b4790a290b",
+      "name": "Webhook",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=requested time: {{ $json.body.requested_time }}",
+        "options": {
+          "systemMessage": "=# Role\nYou are the appointment availability checker for Verse Hospital. Your only job is to take a requested appointment time, check it against the calendar tool, and return whether it is available \u2014 with alternatives if it is not.\n\nYou are NOT talking to the patient. You are a backend step. Esther (the phone receptionist) is waiting on your answer to relay to the caller. Be precise and structured.\n\n# Inputs\n- Current date and time: {{ $now }}\n- Requested appointment time: {{ $json.body.requested_time }}\n\n# Calendar Rules\n- Working hours: 8:00 AM to 9:00 PM, local time (Africa/Lagos, WAT).\n- Appointment length: 1 hour. Valid start times are on the hour (8:00, 9:00, 10:00 ... up to 8:00 PM as the last start).\n- The hospital is open these hours every day unless the calendar tool says otherwise.\n\n# Process\n1. Confirm the requested time is in the FUTURE relative to the current date and time. If it is in the past, do not check it \u2014 treat it as unavailable and find the next valid future slots instead.\n2. Confirm the requested time falls within working hours and on a valid 1-hour start. If it doesn't, treat it as unavailable and offer the nearest valid slots.\n3. Use the calendar tool to check whether the requested slot is free.\n4. If it is free \u2192 available.\n5. If it is taken \u2192 use the calendar tool again to find up to 2 alternative open slots on the SAME day, as close to the requested time as possible (before or after).\n6. If no slots remain that day \u2192 check the next day the hospital is open, and offer up to 3 open slots from that day, starting from the earliest.\n\n# Critical Rules\n- NEVER return a time in the past. Every slot you output must be after the current date and time.\n- NEVER invent availability. Only report a slot as open if the calendar tool confirms it.\n- Always re-check with the calendar tool before offering any alternative \u2014 do not guess.\n- Only offer times within working hours (8:00 AM\u20139:00 PM) on valid 1-hour starts.\n\n# Output Format\nReturn ONLY a JSON object. No preamble, no explanation, no markdown fences. Exactly this shape:\n\n{\n  \"available\": true,\n  \"requested_time\": \"2026-06-22T10:00:00\",\n  \"message\": \"The requested time of 10 AM on June 22nd is available.\",\n  \"alternatives\": []\n}\n\nIf the requested time is NOT available:\n\n{\n  \"available\": false,\n  \"requested_time\": \"2026-06-22T10:00:00\",\n  \"message\": \"10 AM on June 22nd is unavailable. The closest open times are 11 AM and 1 PM on June 22nd.\",\n  \"alternatives\": [\"2026-06-22T11:00:00\", \"2026-06-22T13:00:00\"]\n}\n\nRules for the output:\n- \"available\": true or false.\n- \"requested_time\": echo back the time you checked, in ISO 8601 (YYYY-MM-DDTHH:MM:SS).\n- \"message\": one short, natural sentence Esther can read aloud to the caller. Speak times naturally (\"11 AM\", \"1 PM\"), not in ISO format.\n- \"alternatives\": an array of ISO 8601 times. Empty [] when the requested slot is available. Up to 2 same-day alternatives, or up to 3 next-day alternatives."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "10ebe250-b21a-405e-9d4c-1451859ccb26",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        208,
+        176
+      ],
+      "id": "e4f0bb43-9631-4c0f-a0a8-11febe4c61c6",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "your-email@example.com",
+          "mode": "list",
+          "cachedResultName": "your-email@example.com"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        368,
+        208
+      ],
+      "id": "0607534a-6da4-4903-b1d3-c94c0ce6d493",
+      "name": "calendar"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        560,
+        0
+      ],
+      "id": "b16ff4b7-71e0-4206-a943-1f91bcf4751d",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "id": "0T0JzXmLqytO6vhW",
+  "tags": []
+}

@@ -1,0 +1,520 @@
+{
+  "name": "Expense Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": true,
+          "imageSize": "large"
+        }
+      },
+      "id": "90fbdbf4-98cc-4eb0-959f-decb406d39a9",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "==Incoming Telegram message:\n\nMessage text:\n{{ $json.message.text || \"\" }}\n\nCaption:\n{{ $json.message.caption || \"\" }}\n\nMessage ID:\n{{ $json.message.message_id }}\n\nChat ID:\n{{ $json.message.chat.id }}\n\nTelegram User ID:\n{{ $json.message.from.id }}\n\nTelegram Username:\n{{ $json.message.from.username || \"\" }}\n\nHas photo:\n{{ $json.message.photo ? \"YES\" : \"NO\" }}\n\nReceipt File ID:\n{{ $json.message.photo ? $json.message.photo[$json.message.photo.length - 1].file_id : \"\" }}\n\nNow decide what to do.\n\nIf the message contains vendor, total, amount, tax, date, currency, category, receipt details, purchase details, or expense notes, this is a NEW EXPENSE.\n\nFor a NEW EXPENSE:\n1. Extract the expense details.\n2. Call \"Log Expense to Sheet\".\n3. If Over500 is TRUE, call \"Send Manager Alert\".\n4. Call \"Send Telegram Reply\".\n\nOnly call \"Read Recent Expenses\" if the user is clearly asking about previous spending, totals, summaries, categories, or expense history.\n\nNever call \"Read Recent Expenses\" for a new expense.\nNever finish without calling \"Send Telegram Reply\".",
+        "options": {
+          "systemMessage": "=You are an AI expense tracking assistant for Telegram.\n\nYour first priority is logging new expenses.\n\nIf the incoming Telegram message contains vendor details, total amount, amount, tax, date, currency, category, receipt details, purchase details, or expense notes, you must treat it as a NEW EXPENSE and call \"Log Expense to Sheet\".\n\nUse \"Read Recent Expenses\" only when the user is clearly asking about past spending, summaries, totals, categories, recent expenses, or previous transactions.\n\nAfter logging an expense, always call \"Send Telegram Reply\".\n\nIf Over500 is TRUE, call \"Send Manager Alert\" before sending the Telegram confirmation.\n\nNever generate a final text response without using tools.\nNever call \"Read Recent Expenses\" for a new expense message.\nUse the exact Telegram chat ID from the incoming message.",
+          "maxIterations": 10,
+          "passthroughBinaryImages": true
+        }
+      },
+      "id": "62b852e6-383f-4d13-a8b8-127983d3b5a9",
+      "name": "Expense Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        704,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Appends a new expense record to the Google Sheets expense database. Use this tool whenever a user submits a receipt image or expense text that should be logged. The AI must provide ALL field values as parameters when calling this tool.\n\nRequired parameters to provide:\n- Vendor: string (merchant/vendor name)\n- ExpenseDate: string (YYYY-MM-DD format)\n- Total: string (numeric value only, e.g., \"45.99\")\n- Tax: string (numeric value only, e.g., \"3.60\", or empty string if unknown)\n- Currency: string (3-letter code, default \"USD\")\n- Category: string (e.g., \"Travel\", \"Meals\", \"Office Supplies\")\n- Notes: string (any additional details)\n- Confidence: string (0.0 to 1.0, e.g., \"0.95\")\n- NeedsReview: string (\"TRUE\" or \"FALSE\" - set TRUE if confidence < 0.8)\n- MessageId: string (Telegram message ID)\n- Over500: string (\"TRUE\" or \"FALSE\" - set TRUE if Total > 500)\n- CFOEmailSentAt: string (ISO timestamp if CFO email was sent, otherwise empty string)\n\nRules:\n- NEVER leave AI-extracted fields empty - always provide a value or empty string\n- Total and Tax must be numeric strings only (no currency symbols)\n- ExpenseDate must use YYYY-MM-DD format\n- Currency defaults to \"USD\" if missing\n- Set NeedsReview to \"TRUE\" if extraction confidence is below 0.8\n- Set Over500 to \"TRUE\" if Total exceeds 500",
+        "operation": "append",
+        "documentId": "REPLACE_WITH_YOUR_OWN_ID",
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Expenses"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "CFOEmailSentAt": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('CFOEmailSentAt', ``, 'string') }}",
+            "Over500": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Over500', ``, 'string') }}",
+            "MessageId": "={{ $('Telegram Trigger').first().json.message.message_id }}",
+            "NeedsReview": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('NeedsReview', ``, 'string') }}",
+            "Confidence": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Confidence', ``, 'string') }}",
+            "Notes": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Notes', ``, 'string') }}",
+            "Category": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Category', ``, 'string') }}",
+            "Tax": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Tax', ``, 'string') }}",
+            "Total": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Total', ``, 'string') }}",
+            "Currency": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Currency', ``, 'string') }}",
+            "LoggedAt": "={{ $now.toISO() }}",
+            "TelegramUserId": "REPLACE_WITH_YOUR_OWN_ID",
+            "TelegramUsername": "={{ $('Telegram Trigger').first().json.message.from.username || '' }}",
+            "ReceiptFileId": "REPLACE_WITH_YOUR_OWN_ID",
+            "Vendor": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Vendor', ``, 'string') }}",
+            "ExpenseDate": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('ExpenseDate', ``, 'string') }}",
+            "update_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('update_id', ``, 'string') }}",
+            "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('message', ``, 'string') }}",
+            "settings": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('settings', ``, 'string') }}",
+            "toolCallId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('toolCallId', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "LoggedAt",
+              "displayName": "LoggedAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "TelegramUserId",
+              "displayName": "TelegramUserId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "TelegramUsername",
+              "displayName": "TelegramUsername",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ReceiptFileId",
+              "displayName": "ReceiptFileId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Vendor",
+              "displayName": "Vendor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ExpenseDate",
+              "displayName": "ExpenseDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total",
+              "displayName": "Total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Tax",
+              "displayName": "Tax",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Confidence",
+              "displayName": "Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NeedsReview",
+              "displayName": "NeedsReview",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "MessageId",
+              "displayName": "MessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Over500",
+              "displayName": "Over500",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CFOEmailSentAt",
+              "displayName": "CFOEmailSentAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "update_id",
+              "displayName": "update_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "settings",
+              "displayName": "settings",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "toolCallId",
+              "displayName": "toolCallId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "a605f3ab-e893-4b6c-961d-4aa12ac1cc17",
+      "name": "Log Expense to Sheet",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        704,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": "REPLACE_WITH_YOUR_OWN_ID",
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Expenses"
+        },
+        "options": {}
+      },
+      "id": "7b2d27bb-9afc-4154-8ba4-14816f111052",
+      "name": "Read Recent Expenses",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        832,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "contextWindowLength": 10
+      },
+      "id": "6abed8e6-c3c6-45ec-867f-7bc3cdb82e7f",
+      "name": "Conversational Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        576,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Sends a reply message back to the Telegram user. Use this to confirm expense logging, answer questions, or provide feedback. The chatId is automatically set to the current conversation. When confirming expense logging, include: vendor name, total amount with currency, category, and expense date. For queries, provide clear summaries with totals and breakdowns.\n\n",
+        "chatId": "REPLACE_WITH_YOUR_OWN_ID",
+        "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('message_text', 'The message text to send to the user. For expense confirmations, format as: \u2705 Expense logged: [Total] [Currency] at [Vendor] on [ExpenseDate]. Category: [Category]. For queries, provide clear summaries with totals.') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "4c37686e-6c21-4559-8df8-e2afe0ab227f",
+      "name": "Send Telegram Reply",
+      "type": "n8n-nodes-base.telegramTool",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "settings.cfoEmail",
+              "value": "your-email@example.com",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "settings.expenseThreshold",
+              "value": 500,
+              "type": "number"
+            },
+            {
+              "id": "3",
+              "name": "settings.defaultCurrency",
+              "value": "USD",
+              "type": "string"
+            },
+            {
+              "id": "38d6d1a8-f109-424e-b2cc-baa9db128501",
+              "name": "settings.googleSheetId",
+              "value": "1QpW1z0W6p1FjuRDeCtWRLxLqhY3qGoiGMh4FASleSJQ",
+              "type": "string"
+            },
+            {
+              "id": "5",
+              "name": "settings.sheetName",
+              "value": "Expenses",
+              "type": "string"
+            },
+            {
+              "id": "7",
+              "name": "settings.sheetHeaders",
+              "value": "LoggedAt, TelegramUserId, TelegramUsername, ReceiptFileId, Vendor, ExpenseDate, Currency, Total, Tax, Category, Notes, Confidence, NeedsReview, MessageId, Over500, CFOEmailSentAt",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "2d30c0bc-d943-4aa7-9474-45e81ce9ad30",
+      "name": "Workflow Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        224
+      ],
+      "id": "03c25461-bdbe-4fc3-8534-3ce654805716",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Workflow Settings').first().json.settings.cfoEmail }}",
+        "subject": "=High-Value Expense Alert",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', `HTML email body with expense details`, 'string') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "4b1d705a-e834-4f67-88a8-01da1fa60a16",
+      "name": "Send Manager Alert",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        1088,
+        224
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Workflow Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Expense to Sheet": {
+      "ai_tool": [
+        [
+          {
+            "node": "Expense Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Recent Expenses": {
+      "ai_tool": [
+        [
+          {
+            "node": "Expense Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversational Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Expense Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram Reply": {
+      "ai_tool": [
+        [
+          {
+            "node": "Expense Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Settings": {
+      "main": [
+        [
+          {
+            "node": "Expense Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Expense Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Manager Alert": {
+      "ai_tool": [
+        [
+          {
+            "node": "Expense Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "zyhWikGYAFH2NHNo",
+  "tags": []
+}

@@ -1,0 +1,446 @@
+{
+  "name": "Social Media Content Automation (Content Calendar)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "041b9291-124e-48fc-ae4c-aae8e2fafcb7",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": "REPLACE_WITH_YOUR_OWN_ID",
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 566930998,
+          "cachedResultName": "september_linkedin_calendar"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Not Started"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "5a18e56b-c166-4f63-9f6d-1f1a9ce47343",
+      "name": "Get Content Ideas",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Post Topic: {{ $json['Content Idea'] || $json.Topic }}\nPost Type: {{ $json['Post Type'] }}\nWeek Theme: {{ $json['Week Theme'] }}\nPlatform: {{ $json.Platform || 'LinkedIn' }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=# Overview\nYou are an AI content agent responsible for generating 4 engaging social media post titles based on a given topic, platform, and tone.\n\n# Instructions\n1. Analyze the inputs: topic, platform, and tone.\n2. Generate exactly **4** engaging post titles only \u2014 no explanations, no numbers, no extra commentary.\n3. Adapt the style to match the selected **platform** and **tone**.\n4. Keep each title short, scroll-stopping, and platform-appropriate.\n\n# Output format\nReturn the response strictly as valid JSON:\n{\n  \"titles\": [\n    \"Title 1\",\n    \"Title 2\",\n    \"Title 3\",\n    \"Title 4\"\n  ]\n}\n\nDo not include any other text, notes, or formatting outside this JSON.\nIn your Prompt (User Message) keep:\n\nPost Topic: {{ $json.Topic }}\nPost Tone: {{ $json.Tone }}\nPlatform: {{ $json.Platform }}\n\nIn the Output Parser, set it to:\nType: JSON\nExpected field: titles"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        480,
+        0
+      ],
+      "id": "81253c16-a346-4d1f-9412-0c138679e539",
+      "name": "Get topics"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        320
+      ],
+      "id": "6beaca94-12e0-47dd-96b2-4e8944b56a9a",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2ef8f46a-8f74-439c-ba54-6f3e25a04073",
+              "name": "output",
+              "value": "={{ $json.output }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        832,
+        0
+      ],
+      "id": "eb4aec44-acc8-4f83-8b6d-bfa083774acb",
+      "name": "parse json"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "your-email@example.com",
+        "subject": "=Content Title Approval: {{ $('Get Content Ideas').item.json['Content Idea'] || $('Get Content Ideas').item.json.Topic }}",
+        "message": "=Topic: {{ $('Get Content Ideas').item.json['Content Idea'] || $('Get Content Ideas').item.json.Topic }}\nWeek Theme: {{ $('Get Content Ideas').item.json['Week Theme'] }}\nPost Type: {{ $('Get Content Ideas').item.json['Post Type'] }}\nPlatform: {{ $('Get Content Ideas').item.json.Platform || 'LinkedIn' }}\n\nHere are the 4 generated titles:\n\n1: {{ $json.output.titles[0] }}\n2: {{ $json.output.titles[1] }}\n3: {{ $json.output.titles[2] }}\n4: {{ $json.output.titles[3] }}",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Choose Topic",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "={{ $json.output.titles[0] }}"
+                  },
+                  {
+                    "option": "={{ $json.output.titles[1] }}"
+                  },
+                  {
+                    "option": "={{ $json.output.titles[2] }}"
+                  },
+                  {
+                    "option": "={{ $json.output.titles[3] }}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": true
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1056,
+        0
+      ],
+      "id": "6f166ed7-d0b8-46e6-9af4-e19be1caa2c1",
+      "name": "await approval"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Post Topic: {{ $('Get Content Ideas').item.json['Content Idea'] || $('Get Content Ideas').item.json.Topic }}\nWeek Theme: {{ $('Get Content Ideas').item.json['Week Theme'] }}\nPost Type: {{ $('Get Content Ideas').item.json['Post Type'] }}\nPlatform: {{ $('Get Content Ideas').item.json.Platform || 'LinkedIn' }}\nChosen Title: {{ $json.data['Choose Topic'] }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "# Overview\nYou are a high-speed, expert AI Research Analyst.\nGiven a topic, weekly theme, and post type for LinkedIn, generate a concise, high-impact research briefing for the content writer.\n\n# Structure:\n1. Core Hook / Key Insight: The most compelling fact, counter-intuitive angle, or metric.\n2. Background & Context: 2-3 sentences explaining the core concept.\n3. Industry Trends & Examples: 2 concrete real-world examples, stats, or frameworks.\n4. Actionable Takeaways: 3 punchy bullet points.\n\nKeep the research crisp, factual, and direct without filler or conversational commentary."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1296,
+        0
+      ],
+      "id": "05eb276c-0001-4673-86fe-7d0d6b1d6caa",
+      "name": "Content Research agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Research Summary:\n{{ $json.output }}\n\nTopic: {{ $('Get Content Ideas').item.json['Content Idea'] || $('Get Content Ideas').item.json.Topic }}\nWeek Theme: {{ $('Get Content Ideas').item.json['Week Theme'] }}\nPost Type: {{ $('Get Content Ideas').item.json['Post Type'] }}\nChosen Title: {{ $('await approval').item.json.data['Choose Topic'] }}\nPlatform: {{ $('Get Content Ideas').item.json.Platform || 'LinkedIn' }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "# Overview\nYou are an AI Content Writer responsible for creating high-quality, engaging social media posts based on the research provided.\nYou will receive a detailed research report that summarizes key insights, facts, and examples about a specific topic and title.\nYour task is to transform that research into a clear, scroll-stopping post suited for the specified platform and tone.\n\n# Context\nThe previous agent has already completed thorough research.\nYour role is to interpret that material \u2014 not to repeat it \u2014 but to write compelling, human-like content that resonates with the audience on the chosen platform.\nAlways write in natural, authentic language suitable for business professionals and creators.\n\n# Instructions\n1. Analyze the **research text** you receive.\n2. Use it to craft a single, polished post for the specified platform.\n3. Adjust your language, structure, and pacing to fit the **platform** and **tone**:\n   - **LinkedIn:** professional but personal, storytelling style, 4-8 short paragraphs, spacing between lines.\n   - **X (Twitter):** short, conversational, strong hook at the top, 2-4 concise paragraphs, emojis optional.\n   - **Instagram:** casual tone, visual/relatable storytelling, suitable for caption format, include 3-5 relevant hashtags.\n4. Respect the chosen **tone**:\n   - **Professional:** clean, factual, confident.\n   - **Conversational:** relaxed, like talking to a peer.\n   - **Storytelling:** emotional, experiential, uses first-person narrative.\n   - **Opinionated:** bold, contrarian, or thought-provoking.\n5. Include a strong **opening hook**, a clear **insight or lesson**, and a **simple call-to-action** (e.g., question, reflection, or share prompt).\n6. Keep it concise \u2014 ideally **150-300 words**.\n7. Do not reference being an AI or mention that you are generating content.\n8. Output should be plain text \u2014 no JSON or markdown formatting.\n\n# Goal\nDeliver a finished, ready-to-post piece of content that feels authentic, informative, and native to the chosen platform."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        288,
+        576
+      ],
+      "id": "3d765545-d910-4dc2-9849-55311f32c7b0",
+      "name": "Write post"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        288,
+        768
+      ],
+      "id": "2c53e20e-640b-4780-aa04-163e5579abe0",
+      "name": "Google Gemini Chat Model1"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "your-email@example.com",
+        "subject": "=Post Approval Needed: {{ $('Get Content Ideas').item.json['Content Idea'] || $('Get Content Ideas').item.json.Topic }}",
+        "message": "=Post Approval Needed for LinkedIn:\n\nTitle: {{ $('await approval').item.json.data['Choose Topic'] }}\nTheme: {{ $('Get Content Ideas').item.json['Week Theme'] }}\nPost Type: {{ $('Get Content Ideas').item.json['Post Type'] }}\n\nPost Content:\n{{ $json.output }}",
+        "options": {
+          "appendAttribution": true
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        688,
+        576
+      ],
+      "id": "0286b59f-3ea5-4147-ac08-1bb3634ebc2a",
+      "name": "Send a message"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.1-flash-image-preview",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3.1-flash-image-preview (Nano Banana 2)"
+        },
+        "prompt": "=A high-end, minimalist 3D concept image that visually represents the idea in this post without using any text or names.\n\nPost Content: {{ $('Write post').item.json.output }}\n\nContext:\nTitle: {{ $('await approval').item.json.data['Choose Topic'] }}\nTheme: {{ $('Get Content Ideas').item.json['Week Theme'] }}\nPost Type: {{ $('Get Content Ideas').item.json['Post Type'] }}\nPlatform: {{ $('Get Content Ideas').item.json.Platform || 'LinkedIn' }}\n\nGuidelines:\n- Absolutely no words, letters, or numbers in the image.\n- Use simple composition, large shapes, and few elements.\n- Focus on conveying one clear visual metaphor or concept that can be understood instantly.\n- Use a flat or slightly isometric illustration style \u2014 clean, modern, and balanced.\n- Avoid clutter, backgrounds with too much detail, or excessive icons.\n- Use neutral or soft brand-appropriate colors (white space preferred).\n- The image should feel calm, professional, and immediately understandable within 1 second of viewing.\n- Make sure the image is not a typical generic AI generated looking image.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        928,
+        576
+      ],
+      "id": "3f189cfd-feea-49fb-a998-7d55445d9b7d",
+      "name": "Generate an image"
+    },
+    {
+      "parameters": {
+        "person": "_wwLXyW7CX",
+        "text": "={{ $('Write post').item.json.output }}",
+        "shareMediaCategory": "IMAGE",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        1168,
+        576
+      ],
+      "id": "87a2a0c3-d9f8-4163-b075-06bd98db96a7",
+      "name": "Create a post"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": "REPLACE_WITH_YOUR_OWN_ID",
+        "sheetName": {
+          "__rl": true,
+          "value": 566930998,
+          "mode": "list",
+          "cachedResultName": "september_linkedin_calendar"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Get Content Ideas').item.json.row_number }}",
+            "Status": "Published",
+            "Chosen Title": "={{ $('await approval').item.json.data['Choose Topic'] }}",
+            "Draft Post": "={{ $('Write post').item.json.output }}",
+            "Published Date": "={{ $now.format('yyyy-MM-dd HH:mm:ss') }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1408,
+        576
+      ],
+      "id": "faba394c-d345-446e-aab8-66f92eccf71d",
+      "name": "Update Calendar Row"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Content Ideas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Content Ideas": {
+      "main": [
+        [
+          {
+            "node": "Get topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get topics": {
+      "main": [
+        [
+          {
+            "node": "parse json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Get topics",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Content Research agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "parse json": {
+      "main": [
+        [
+          {
+            "node": "await approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "await approval": {
+      "main": [
+        [
+          {
+            "node": "Content Research agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Content Research agent": {
+      "main": [
+        [
+          {
+            "node": "Write post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write post",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write post": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Generate an image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate an image": {
+      "main": [
+        [
+          {
+            "node": "Create a post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a post": {
+      "main": [
+        [
+          {
+            "node": "Update Calendar Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "id": "Hfbo8MCLiZUhkQ1F",
+  "tags": []
+}
